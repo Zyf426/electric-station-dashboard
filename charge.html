@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>电动汽车换电站实时监控系统</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #2c3e50 0%, #3498db 100%);
+            color: white;
+            padding: 25px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+        
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-gap: 20px;
+            padding: 20px;
+        }
+        
+        .chart-container {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            border: 1px solid #e9ecef;
+        }
+        
+        .chart-container h3 {
+            color: #2c3e50;
+            margin-bottom: 15px;
+            text-align: center;
+            font-size: 1.3em;
+        }
+        
+        .controls {
+            background: #2c3e50;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .time-display {
+            font-size: 1.5em;
+            color: white;
+            font-weight: bold;
+            background: rgba(255,255,255,0.1);
+            padding: 10px 20px;
+            border-radius: 8px;
+            min-width: 150px;
+            text-align: center;
+        }
+        
+        button {
+            background: linear-gradient(135deg, #4CAF50 0%, #45a049 100%);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            min-width: 100px;
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+        }
+        
+        button:active {
+            transform: translateY(0);
+        }
+        
+        button:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        #pauseBtn {
+            background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
+        }
+        
+        #resetBtn {
+            background: linear-gradient(135deg, #17a2b8 0%, #138496 100%);
+        }
+        
+        .slider-container {
+            flex: 1;
+            max-width: 500px;
+            padding: 0 20px;
+        }
+        
+        .slider-container input {
+            width: 100%;
+            height: 8px;
+            border-radius: 4px;
+            background: #ddd;
+            outline: none;
+            opacity: 0.7;
+            transition: opacity .2s;
+        }
+        
+        .slider-container input:hover {
+            opacity: 1;
+        }
+        
+        .stats-panel {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            grid-gap: 15px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #dee2e6;
+        }
+        
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            border-left: 4px solid #3498db;
+        }
+        
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 5px;
+        }
+        
+        .stat-label {
+            color: #6c757d;
+            font-size: 0.9em;
+        }
+        
+        .station-info {
+            padding: 20px;
+            background: white;
+        }
+        
+        .station-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        
+        .station-table th {
+            background: #2c3e50;
+            color: white;
+            padding: 12px;
+            text-align: center;
+        }
+        
+        .station-table td {
+            padding: 10px;
+            text-align: center;
+            border-bottom: 1px solid #dee2e6;
+        }
+        
+        .station-table tr:nth-child(even) {
+            background: #f8f9fa;
+        }
+        
+        .station-table tr:hover {
+            background: #e3f2fd;
+        }
+        
+        .status-busy { 
+            color: #dc3545; 
+            font-weight: bold;
+            background: #ffe6e6;
+            padding: 4px 8px;
+            border-radius: 4px;
+        }
+        
+        .status-normal { 
+            color: #ff9800; 
+            font-weight: bold;
+            background: #fff3e0;
+            padding: 4px 8px;
+            border-radius: 4px;
+        }
+        
+        .status-idle { 
+            color: #28a745; 
+            font-weight: bold;
+            background: #e8f5e8;
+            padding: 4px 8px;
+            border-radius: 4px;
+        }
+        
+        @media (max-width: 1200px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+            
+            .controls {
+                flex-direction: column;
+            }
+            
+            .slider-container {
+                max-width: 100%;
+                order: -1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚗 电动汽车换电站实时监控系统</h1>
+            <p>实时监控 • 智能分析 • 动态调度 • 云端部署版</p>
+        </div>
+        
+        <div class="stats-panel" id="statsPanel">
+            <!-- 统计卡片将通过JavaScript动态生成 -->
+        </div>
+        
+        <div class="controls">
+            <div class="time-display" id="timeDisplay">时间: 00:00</div>
+            <button onclick="playAnimation()" id="playBtn">▶ 播放</button>
+            <button onclick="pauseAnimation()" id="pauseBtn" disabled>❚❚ 暂停</button>
+            <button onclick="resetAnimation()" id="resetBtn">↺ 重置</button>
+            <div class="slider-container">
+                <input type="range" id="timeSlider" min="0" max="479" value="0" 
+                       oninput="onTimeSliderChange(this.value)">
+            </div>
+        </div>
+        
+        <div class="dashboard">
+            <div class="chart-container">
+                <h3>📊 电池库存监控</h3>
+                <div id="batteryChart"></div>
+            </div>
+            
+            <div class="chart-container">
+                <h3>🚗 排队长度监控</h3>
+                <div id="queueChart"></div>
+            </div>
+            
+            <div class="chart-container">
+                <h3>⏱️ 等待时间监控</h3>
+                <div id="waitChart"></div>
+            </div>
+            
+            <div class="chart-container">
+                <h3>📈 需求分布监控</h3>
+                <div id="demandChart"></div>
+            </div>
+        </div>
+        
+        <div class="station-info">
+            <h3>🏢 换电站实时状态</h3>
+            <table class="station-table" id="stationTable">
+                <!-- 站点表格将通过JavaScript动态生成 -->
+            </table>
+        </div>
+    </div>
+
+    <script>
+        // 站点数据
+        const stationsData = [
+            { id: 0, name: "商业区站", x: 3, y: 8, B: 100, C: 20 },
+            { id: 1, name: "居民区A站", x: 2, y: 2, B: 100, C: 20 },
+            { id: 2, name: "居民区B站", x: 8, y: 3, B: 100, C: 20 },
+            { id: 3, name: "工业区站", x: 8, y: 8, B: 100, C: 20 }
+        ];
+
+        // 生成仿真数据
+        function generateSimulationData() {
+            const simulationData = [];
+            for (let minute = 0; minute < 480; minute++) {
+                const currentData = {};
+                for (let i = 0; i < 4; i++) {
+                    // 模拟数据变化
+                    const hour = Math.floor(minute / 60);
+                    let demandFactor = 1.0;
+                    
+                    if (hour >= 7 && hour < 9) { // 早高峰
+                        demandFactor = 1.5;
+                    } else if (hour >= 11 && hour < 13) { // 午间
+                        demandFactor = 1.2;
+                    } else if (hour >= 17 && hour < 19) { // 晚高峰
+                        demandFactor = 1.3;
+                    }
+                    
+                    // 更真实的模拟数据
+                    const baseBattery = 50;
+                    const batteryVariation = 30 * Math.sin(minute/60 + i) * demandFactor;
+                    const battery = Math.max(0, Math.min(100, baseBattery + batteryVariation));
+                    
+                    const baseQueue = 5;
+                    const queueVariation = 8 * Math.sin(minute/30 + i*2) * demandFactor;
+                    const queue = Math.max(0, Math.min(20, baseQueue + queueVariation));
+                    
+                    const baseWait = 3;
+                    const waitVariation = 6 * Math.sin(minute/20 + i*3) * demandFactor;
+                    const wait = Math.max(0, Math.min(15, baseWait + waitVariation));
+                    
+                    const baseDemand = 2;
+                    const demandVariation = 3 * Math.sin(minute/40 + i) * demandFactor;
+                    const demand = Math.max(0.1, baseDemand + demandVariation);
+                    
+                    currentData[i] = {
+                        battery: battery,
+                        queue: queue,
+                        wait: wait,
+                        demand: demand,
+                        utilization: Math.min(1.0, queue / 20)
+                    };
+                }
+                simulationData.push(currentData);
+            }
+            return simulationData;
+        }
+
+        // 全局变量
+        let simulationData = [];
+        let currentTime = 0;
+        let maxTime = 479;
+        let animationInterval = null;
+        let isPlaying = false;
+        const stationColors = ['#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4'];
+        const stationNames = stationsData.map(s => s.name);
+
+        // 初始化函数
+        function init() {
+            console.log("正在生成仿真数据...");
+            simulationData = generateSimulationData();
+            console.log("仿真数据生成完成!");
+            
+            // 初始化图表
+            initCharts();
+            
+            // 初始更新显示
+            updateAllCharts();
+            
+            console.log("系统初始化完成!");
+        }
+
+        // 初始化图表
+        function initCharts() {
+            updateBatteryChart();
+            updateQueueChart();
+            updateWaitChart();
+            updateDemandChart();
+        }
+
+        // 更新所有图表
+        function updateAllCharts() {
+            updateTimeDisplay();
+            updateStatsPanel();
+            updateStationTable();
+            updateBatteryChart();
+            updateQueueChart();
+            updateWaitChart();
+            updateDemandChart();
+        }
+
+        // 更新时间显示
+        function updateTimeDisplay() {
+            const hour = Math.floor(currentTime / 60);
+            const minute = currentTime % 60;
+            document.getElementById('timeDisplay').textContent = 
+                `时间: ${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}`;
+        }
+
+        // 更新统计面板
+        function updateStatsPanel() {
+            const currentData = simulationData[currentTime];
+            let totalBatteries = 0;
+            let totalQueues = 0;
+            let waitTimes = [];
+            let totalDemand = 0;
+
+            stationsData.forEach((station, i) => {
+                const data = currentData[i];
+                totalBatteries += data.battery;
+                totalQueues += data.queue;
+                waitTimes.push(data.wait);
+                totalDemand += data.demand;
+            });
+
+            const avgWait = (waitTimes.reduce((a, b) => a + b, 0) / waitTimes.length).toFixed(1);
+            const maxWait = Math.max(...waitTimes).toFixed(1);
+
+            document.getElementById('statsPanel').innerHTML = `
+                <div class="stat-card">
+                    <div class="stat-value">${Math.round(totalBatteries)}</div>
+                    <div class="stat-label">总电池数量</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${Math.round(totalQueues)}</div>
+                    <div class="stat-label">总排队车辆</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${avgWait}</div>
+                    <div class="stat-label">平均等待时间(分钟)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${maxWait}</div>
+                    <div class="stat-label">最大等待时间(分钟)</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${totalDemand.toFixed(1)}</div>
+                    <div class="stat-label">总需求(辆/分钟)</div>
+                </div>
+            `;
+        }
+
+        // 更新站点表格
+        function updateStationTable() {
+            const currentData = simulationData[currentTime];
+            
+            let tableHTML = `
+                <thead>
+                    <tr>
+                        <th>站名</th>
+                        <th>位置</th>
+                        <th>电池库存</th>
+                        <th>排队车辆</th>
+                        <th>等待时间</th>
+                        <th>需求</th>
+                        <th>状态</th>
+                    </tr>
+                </thead>
+                <tbody>
+            `;
+
+            stationsData.forEach((station, i) => {
+                const data = currentData[i];
+                let statusClass = 'status-idle';
+                let statusText = '🟢 空闲';
+                
+                if (data.wait > 10) {
+                    statusClass = 'status-busy';
+                    statusText = '🔴 繁忙';
+                } else if (data.wait > 5) {
+                    statusClass = 'status-normal';
+                    statusText = '🟡 正常';
+                }
+                
+                tableHTML += `
+                    <tr>
+                        <td><strong>${station.name}</strong></td>
+                        <td>(${station.x}, ${station.y})</td>
+                        <td>${Math.round(data.battery)}/${station.B}</td>
+                        <td>${Math.round(data.queue)}</td>
+                        <td>${data.wait.toFixed(1)}分钟</td>
+                        <td>${data.demand.toFixed(1)}辆/分钟</td>
+                        <td class="${statusClass}">${statusText}</td>
+                    </tr>
+                `;
+            });
+
+            tableHTML += `</tbody>`;
+            document.getElementById('stationTable').innerHTML = tableHTML;
+        }
+
+        // 更新电池库存图表
+        function updateBatteryChart() {
+            const currentData = simulationData[currentTime];
+            const batteryLevels = stationsData.map((s, i) => currentData[i].battery);
+
+            const trace = {
+                x: stationNames,
+                y: batteryLevels,
+                type: 'bar',
+                marker: {
+                    color: stationColors
+                },
+                text: batteryLevels.map(v => Math.round(v)),
+                textposition: 'auto'
+            };
+
+            const layout = {
+                title: '',
+                yaxis: { 
+                    title: '电池数量', 
+                    range: [0, 120],
+                    gridcolor: '#e0e0e0'
+                },
+                xaxis: {
+                    gridcolor: '#e0e0e0'
+                },
+                font: { family: 'Microsoft YaHei, Arial' },
+                paper_bgcolor: 'rgba(0,0,0,0)',
+                plot_bgcolor: 'rgba(0,0,0,0)',
+                margin: { t: 30, b: 50, l: 50, r: 30 }
+            };
+
+            Plotly.react('batteryChart', [trace], layout, {displayModeBar: false});
+        }
+
+        // 更新排队长度图表
+        function updateQueueChart() {
+            const currentData = simulationData[currentTime];
+            const queueLengths = stationsData.map((s, i) => currentData[i].queue);
+
+            const trace = {
+                x: stationNames,
+                y: queueLengths,
+                type: 'bar',
+                marker: {
+                    color: stationColors
+                },
+                text: queueLengths.map(v => Math.round(v)),
+                textposition: 'auto'
+            };
+
+            const layout = {
+                title: '',
+                yaxis: { 
+                    title: '排队车辆', 
+                    range: [0, 25],
+                    gridcolor: '#e0e0e0'
+                },
+                xaxis: {
+                    gridcolor: '#e0e0e0'
+                },
+                font: { family: 'Microsoft YaHei, Arial' },
+                paper_bgcolor: 'rgba(0,0,0,0)',
+                plot_bgcolor: 'rgba(0,0,0,0)',
+                margin: { t: 30, b: 50, l: 50, r: 30 }
+            };
+
+            Plotly.react('queueChart', [trace], layout, {displayModeBar: false});
+        }
+
+        // 更新等待时间图表
+        function updateWaitChart() {
+            const currentData = simulationData[currentTime];
+            const waitTimes = stationsData.map((s, i) => currentData[i].wait);
+
+            const trace = {
+                x: stationNames,
+                y: waitTimes,
+                type: 'bar',
+                marker: {
+                    color: stationColors
+                },
+                text: waitTimes.map(v => v.toFixed(1)),
+                textposition: 'auto'
+            };
+
+            const layout = {
+                title: '',
+                yaxis: { 
+                    title: '等待时间(分钟)', 
+                    range: [0, 20],
+                    gridcolor: '#e0e0e0'
+                },
+                xaxis: {
+                    gridcolor: '#e0e0e0'
+                },
+                font: { family: 'Microsoft YaHei, Arial' },
+                paper_bgcolor: 'rgba(0,0,0,0)',
+                plot_bgcolor: 'rgba(0,0,0,0)',
+                shapes: [{
+                    type: 'line',
+                    x0: -0.5,
+                    x1: 3.5,
+                    y0: 10,
+                    y1: 10,
+                    line: {
+                        color: 'red',
+                        width: 2,
+                        dash: 'dash'
+                    }
+                }],
+                margin: { t: 30, b: 50, l: 50, r: 30 }
+            };
+
+            Plotly.react('waitChart', [trace], layout, {displayModeBar: false});
+        }
+
+        // 更新需求分布图表
+        function updateDemandChart() {
+            const currentData = simulationData[currentTime];
+            const demands = stationsData.map((s, i) => currentData[i].demand);
+
+            const trace = {
+                values: demands,
+                labels: stationNames,
+                type: 'pie',
+                marker: {
+                    colors: stationColors
+                },
+                textinfo: 'label+percent',
+                hoverinfo: 'label+value+percent',
+                hole: 0.4,
+                rotation: 90
+            };
+
+            const layout = {
+                title: '',
+                font: { family: 'Microsoft YaHei, Arial' },
+                paper_bgcolor: 'rgba(0,0,0,0)',
+                plot_bgcolor: 'rgba(0,0,0,0)',
+                margin: { t: 30, b: 30, l: 30, r: 30 },
+                showlegend: false
+            };
+
+            Plotly.react('demandChart', [trace], layout, {displayModeBar: false});
+        }
+
+        // 控制函数
+        function updateTime(newTime) {
+            currentTime = Math.max(0, Math.min(maxTime, parseInt(newTime)));
+            updateTimeDisplay();
+            updateAllCharts();
+            updateTimeSlider();
+        }
+
+        function playAnimation() {
+            if (animationInterval) {
+                clearInterval(animationInterval);
+            }
+
+            isPlaying = true;
+            animationInterval = setInterval(() => {
+                if (currentTime < maxTime) {
+                    updateTime(currentTime + 1);
+                } else {
+                    pauseAnimation();
+                }
+            }, 300);
+
+            document.getElementById('playBtn').disabled = true;
+            document.getElementById('pauseBtn').disabled = false;
+        }
+
+        function pauseAnimation() {
+            if (animationInterval) {
+                clearInterval(animationInterval);
+                animationInterval = null;
+            }
+
+            isPlaying = false;
+            document.getElementById('playBtn').disabled = false;
+            document.getElementById('pauseBtn').disabled = true;
+        }
+
+        function resetAnimation() {
+            pauseAnimation();
+            updateTime(0);
+        }
+
+        function onTimeSliderChange(value) {
+            if (!isPlaying) {
+                updateTime(value);
+            }
+        }
+
+        function updateTimeSlider() {
+            const slider = document.getElementById('timeSlider');
+            slider.value = currentTime;
+        }
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            init();
+        });
+
+        // 窗口调整大小时重新绘制图表
+        window.addEventListener('resize', function() {
+            if (simulationData.length > 0) {
+                updateBatteryChart();
+                updateQueueChart();
+                updateWaitChart();
+                updateDemandChart();
+            }
+        });
+    </script>
+</body>
+</html>
